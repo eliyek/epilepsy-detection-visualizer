@@ -1,0 +1,1787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Epilepsy Detection Visualizer</title>
+  
+  <!-- Google Fonts: Outfit -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- FontAwesome for Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <style>
+    /* Reset & CSS Variables */
+    :root {
+      --bg-dark: #090d16;
+      --bg-slate-900: #0f172a;
+      --bg-slate-800: #1e293b;
+      --text-white: #f8fafc;
+      --text-gray: #94a3b8;
+      
+      /* Colors for normal & seizure states */
+      --color-eeg-normal: #38bdf8; /* Neon Sky Blue */
+      --color-ecg-normal: #10b981; /* Emerald Green */
+      --color-seizure: #f43f5e;    /* Rose/Crimson Alert */
+      --color-purple: #a855f7;     /* Tech Purple */
+      
+      --glow-shadow-normal: 0 0 15px rgba(56, 189, 248, 0.4);
+      --glow-shadow-seizure: 0 0 20px rgba(244, 63, 94, 0.6);
+      
+      --transition-speed: 0.4s;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Outfit', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(135deg, var(--bg-dark) 0%, #030712 100%);
+      color: var(--text-white);
+      min-height: 100vh;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* Container */
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 1.5rem;
+    }
+
+    /* Header & Navigation */
+    header {
+      background: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .nav-container {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      height: 70px;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-size: 1.25rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--color-eeg-normal) 0%, var(--color-purple) 50%, var(--color-seizure) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      letter-spacing: -0.5px;
+    }
+
+    .logo i {
+      background: none;
+      -webkit-text-fill-color: initial;
+      color: var(--color-eeg-normal);
+      font-size: 1.4rem;
+    }
+
+    .status-badge {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      color: var(--color-ecg-normal);
+      padding: 0.35rem 0.85rem;
+      border-radius: 9999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.1);
+      transition: all var(--transition-speed) ease;
+    }
+
+    .status-badge.seizure-active {
+      background: rgba(244, 63, 94, 0.15);
+      border: 1px solid rgba(244, 63, 94, 0.3);
+      color: var(--color-seizure);
+      box-shadow: var(--glow-shadow-seizure);
+      animation: pulse-red 2s infinite;
+    }
+
+    .status-badge .indicator-dot {
+      width: 8px;
+      height: 8px;
+      background-color: currentColor;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    /* Hero Section */
+    .hero-section {
+      text-align: center;
+      padding: 5rem 0 2rem 0;
+      position: relative;
+    }
+
+    .hero-bg-glow {
+      position: absolute;
+      top: -10%;
+      left: 50%;
+      transform: translate(-50%, 0);
+      width: 500px;
+      height: 500px;
+      background: radial-gradient(circle, rgba(168, 85, 247, 0.15) 0%, rgba(0,0,0,0) 70%);
+      z-index: -1;
+      pointer-events: none;
+    }
+
+    .hero-section h1 {
+      font-size: 3.5rem;
+      font-weight: 800;
+      letter-spacing: -1px;
+      line-height: 1.1;
+      margin-bottom: 1rem;
+      background: linear-gradient(135deg, #ffffff 30%, #e2e8f0 70%, var(--color-eeg-normal) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .hero-section p {
+      font-size: 1.25rem;
+      color: var(--text-gray);
+      max-width: 700px;
+      margin: 0 auto 2rem auto;
+      font-weight: 350;
+    }
+
+    /* Mode Switcher Buttons */
+    .mode-switcher-container {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 3.5rem;
+    }
+
+    .mode-switcher {
+      background: rgba(30, 41, 59, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 9999px;
+      padding: 0.35rem;
+      display: flex;
+      gap: 0.35rem;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+    }
+
+    .mode-btn {
+      font-family: inherit;
+      background: none;
+      border: none;
+      color: var(--text-gray);
+      padding: 0.7rem 1.6rem;
+      font-size: 0.95rem;
+      font-weight: 600;
+      border-radius: 9999px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      transition: all 0.3s ease;
+    }
+
+    .mode-btn:hover {
+      color: var(--text-white);
+    }
+
+    .mode-btn.active {
+      background: linear-gradient(135deg, var(--color-eeg-normal) 0%, var(--color-purple) 100%);
+      color: var(--text-white);
+      box-shadow: 0 4px 15px rgba(56, 189, 248, 0.25);
+    }
+
+    /* State Switcher (Controls) */
+    .controls-wrapper {
+      display: flex;
+      justify-content: center;
+      gap: 1.25rem;
+      margin-bottom: 2rem;
+    }
+
+    .btn-toggle {
+      font-family: inherit;
+      background: rgba(30, 41, 59, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: var(--text-gray);
+      padding: 0.9rem 1.8rem;
+      font-size: 1rem;
+      font-weight: 600;
+      border-radius: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .btn-toggle:hover {
+      background: rgba(30, 41, 59, 0.6);
+      border-color: rgba(255, 255, 255, 0.2);
+      color: var(--text-white);
+      transform: translateY(-2px);
+    }
+
+    .btn-toggle.active[data-state="normal"] {
+      background: rgba(16, 185, 129, 0.1);
+      border-color: var(--color-ecg-normal);
+      color: var(--text-white);
+      box-shadow: 0 0 15px rgba(16, 185, 129, 0.3);
+    }
+
+    .btn-toggle.active[data-state="seizure"] {
+      background: rgba(244, 63, 94, 0.1);
+      border-color: var(--color-seizure);
+      color: var(--text-white);
+      box-shadow: var(--glow-shadow-seizure);
+    }
+
+    .btn-toggle i {
+      font-size: 1.1rem;
+    }
+
+    /* Metrics Dashboard Grid */
+    .dashboard-metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1.25rem;
+      margin-bottom: 3rem;
+    }
+
+    .metric-card {
+      background: rgba(30, 41, 59, 0.3);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 16px;
+      padding: 1.25rem;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+      transition: all 0.3s ease;
+    }
+
+    .metric-card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(255, 255, 255, 0.12);
+      box-shadow: 0 12px 24px -10px rgba(0, 0, 0, 0.5);
+    }
+
+    .metric-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 3px;
+      background: var(--color-eeg-normal);
+      opacity: 0.4;
+      transition: background var(--transition-speed) ease;
+    }
+
+    .metric-card.ecg-metric::before {
+      background: var(--color-ecg-normal);
+    }
+
+    .metric-card.ai-metric::before {
+      background: var(--color-purple);
+    }
+
+    .metric-card.status-metric::before {
+      background: var(--color-ecg-normal);
+    }
+
+    /* Dynamic states on metric headers */
+    body.state-seizure .metric-card::before {
+      background: var(--color-seizure) !important;
+    }
+
+    .metric-header {
+      font-size: 0.85rem;
+      color: var(--text-gray);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .metric-header i {
+      opacity: 0.7;
+    }
+
+    .metric-value {
+      font-size: 1.8rem;
+      font-weight: 700;
+      color: var(--text-white);
+      margin: 0.25rem 0;
+      transition: color var(--transition-speed) ease;
+    }
+
+    .metric-desc {
+      font-size: 0.8rem;
+      color: var(--text-gray);
+    }
+
+    /* Signal Visualizer Section (Grid) */
+    .visualizer-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+      margin-bottom: 4rem;
+    }
+
+    @media (max-width: 768px) {
+      .visualizer-grid {
+        grid-template-columns: 1fr;
+      }
+      .hero-section h1 {
+        font-size: 2.25rem;
+      }
+      .controls-wrapper {
+        flex-direction: column;
+        align-items: stretch;
+      }
+    }
+
+    .visualizer-card {
+      background: rgba(15, 23, 42, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 20px;
+      padding: 1.5rem;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+      position: relative;
+    }
+
+    .visualizer-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+
+    .visualizer-title {
+      font-size: 1.15rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .visualizer-title i {
+      color: var(--color-eeg-normal);
+    }
+
+    .visualizer-card.ecg-card .visualizer-title i {
+      color: var(--color-ecg-normal);
+    }
+
+    body.state-seizure .visualizer-title i {
+      color: var(--color-seizure) !important;
+    }
+
+    .sensor-tag {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 0.25rem 0.65rem;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      color: var(--text-gray);
+      text-transform: uppercase;
+      font-weight: 600;
+    }
+
+    /* Canvas Container */
+    .canvas-container {
+      position: relative;
+      background: #040810;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      overflow: hidden;
+      margin-bottom: 1rem;
+    }
+
+    .canvas-container canvas {
+      display: block;
+      width: 100%;
+      height: 220px;
+      background-color: #02050c;
+    }
+
+    /* Canvas Grid & Labels Overlay */
+    .canvas-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 0.5rem;
+      box-sizing: border-box;
+    }
+
+    .overlay-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.7rem;
+      color: rgba(255, 255, 255, 0.25);
+      font-family: monospace;
+    }
+
+    .overlay-bottom {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.7rem;
+      color: rgba(255, 255, 255, 0.25);
+      font-family: monospace;
+    }
+
+    /* Waveform Explanatory Caption inside card */
+    .signal-caption {
+      font-size: 0.9rem;
+      color: var(--text-gray);
+      background: rgba(255, 255, 255, 0.02);
+      border-radius: 8px;
+      padding: 0.75rem;
+      border-left: 3px solid var(--color-eeg-normal);
+      transition: all var(--transition-speed) ease;
+    }
+
+    .visualizer-card.ecg-card .signal-caption {
+      border-left-color: var(--color-ecg-normal);
+    }
+
+    body.state-seizure .signal-caption {
+      border-left-color: var(--color-seizure) !important;
+    }
+
+    /* Split-Screen Comparison Grid */
+    .comparison-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2rem;
+      margin-bottom: 4rem;
+    }
+
+    .comparison-col {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    .column-header {
+      font-size: 1.35rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 2px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .normal-col .column-header {
+      color: var(--color-ecg-normal);
+      border-color: rgba(16, 185, 129, 0.2);
+    }
+
+    .seizure-col .column-header {
+      color: var(--color-seizure);
+      border-color: rgba(244, 63, 94, 0.2);
+    }
+
+    .comparison-param-badge {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: -0.5rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .param-tag {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      padding: 0.35rem 0.75rem;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      color: var(--text-gray);
+      font-weight: 500;
+    }
+
+    .normal-col .param-tag {
+      border-color: rgba(16, 185, 129, 0.15);
+      background: rgba(16, 185, 129, 0.03);
+    }
+
+    .seizure-col .param-tag {
+      border-color: rgba(244, 63, 94, 0.15);
+      background: rgba(244, 63, 94, 0.03);
+    }
+
+    @media (max-width: 992px) {
+      .comparison-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Pipeline Diagram Section */
+    .section-title {
+      font-size: 2rem;
+      font-weight: 700;
+      text-align: center;
+      margin-bottom: 0.75rem;
+      letter-spacing: -0.5px;
+    }
+
+    .section-subtitle {
+      font-size: 1.05rem;
+      color: var(--text-gray);
+      text-align: center;
+      max-width: 600px;
+      margin: 0 auto 3rem auto;
+      font-weight: 300;
+    }
+
+    .pipeline-section {
+      padding: 2rem 0 4rem 0;
+    }
+
+    .pipeline-container {
+      background: rgba(30, 41, 59, 0.2);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 24px;
+      padding: 2.5rem 1.5rem;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .pipeline-flow {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      position: relative;
+    }
+
+    @media (max-width: 992px) {
+      .pipeline-flow {
+        flex-direction: column;
+        gap: 2rem;
+      }
+      .pipeline-connector {
+        width: 4px !important;
+        height: 40px !important;
+        background: linear-gradient(180deg, var(--color-purple), var(--color-seizure)) !important;
+      }
+      .pipeline-connector::after {
+        animation: flow-pulse-vertical 2s infinite linear !important;
+        width: 100% !important;
+        height: 12px !important;
+        top: 0;
+        left: 0;
+      }
+    }
+
+    .pipeline-step {
+      flex: 1;
+      background: rgba(15, 23, 42, 0.5);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 16px;
+      padding: 1.5rem;
+      text-align: center;
+      position: relative;
+      transition: all 0.3s ease;
+      cursor: default;
+    }
+
+    .pipeline-step:hover {
+      border-color: rgba(255, 255, 255, 0.15);
+      transform: scale(1.03);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+    }
+
+    .step-icon-wrapper {
+      width: 50px;
+      height: 50px;
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.2) 0%, rgba(56, 189, 248, 0.2) 100%);
+      border: 1px solid rgba(168, 85, 247, 0.3);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 1rem auto;
+      font-size: 1.25rem;
+      color: var(--color-eeg-normal);
+      transition: all 0.3s ease;
+    }
+
+    .pipeline-step:hover .step-icon-wrapper {
+      transform: rotate(10deg);
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.4) 0%, rgba(56, 189, 248, 0.4) 100%);
+    }
+
+    .pipeline-step h3 {
+      font-size: 1rem;
+      font-weight: 650;
+      margin-bottom: 0.5rem;
+      color: var(--text-white);
+    }
+
+    .pipeline-step p {
+      font-size: 0.85rem;
+      color: var(--text-gray);
+      line-height: 1.4;
+    }
+
+    /* Pipeline Flow Connector Lines */
+    .pipeline-connector {
+      width: 60px;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 2px;
+      position: relative;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .pipeline-connector::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 25px;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.8), transparent);
+      animation: flow-pulse-horizontal 1.8s infinite linear;
+    }
+
+    .pipeline-connector:nth-child(3)::after {
+      background: linear-gradient(90deg, transparent, rgba(168, 85, 247, 0.8), transparent);
+    }
+
+    .pipeline-connector:nth-child(5)::after {
+      background: linear-gradient(90deg, transparent, rgba(244, 63, 94, 0.8), transparent);
+    }
+
+    /* Keyframes for flowing dots */
+    @keyframes flow-pulse-horizontal {
+      0% { left: -30px; }
+      100% { left: 100%; }
+    }
+
+    @keyframes flow-pulse-vertical {
+      0% { top: -20px; }
+      100% { top: 100%; }
+    }
+
+    /* Educational Section Grid */
+    .education-section {
+      padding: 4rem 0;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .education-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .edu-card {
+      background: rgba(30, 41, 59, 0.15);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 16px;
+      padding: 1.5rem;
+      transition: all 0.3s ease;
+    }
+
+    .edu-card:hover {
+      background: rgba(30, 41, 59, 0.25);
+      border-color: rgba(255, 255, 255, 0.1);
+      transform: translateY(-2px);
+    }
+
+    .edu-card-icon {
+      font-size: 1.5rem;
+      color: var(--color-purple);
+      margin-bottom: 1rem;
+    }
+
+    .edu-card.eeg-edu .edu-card-icon {
+      color: var(--color-eeg-normal);
+    }
+
+    .edu-card.ecg-edu .edu-card-icon {
+      color: var(--color-ecg-normal);
+    }
+
+    .edu-card.ai-edu .edu-card-icon {
+      color: var(--color-purple);
+    }
+
+    .edu-card.det-edu .edu-card-icon {
+      color: var(--color-seizure);
+    }
+
+    .edu-card h3 {
+      font-size: 1.15rem;
+      font-weight: 600;
+      margin-bottom: 0.75rem;
+      color: var(--text-white);
+    }
+
+    .edu-card p {
+      font-size: 0.9rem;
+      color: var(--text-gray);
+      line-height: 1.5;
+    }
+
+    /* Footer & Disclaimer Section */
+    footer {
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+      padding: 3rem 0;
+      margin-top: 4rem;
+      background: rgba(5, 8, 16, 0.5);
+      font-size: 0.85rem;
+    }
+
+    .disclaimer-box {
+      background: rgba(244, 63, 94, 0.06);
+      border: 1px solid rgba(244, 63, 94, 0.15);
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin-bottom: 2rem;
+      display: flex;
+      gap: 1rem;
+      align-items: center;
+      color: #fda4af;
+    }
+
+    .disclaimer-box i {
+      font-size: 1.5rem;
+      color: var(--color-seizure);
+      flex-shrink: 0;
+    }
+
+    .disclaimer-text h4 {
+      font-weight: 600;
+      margin-bottom: 0.25rem;
+    }
+
+    .footer-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: var(--text-gray);
+      font-size: 0.8rem;
+    }
+
+    @media (max-width: 576px) {
+      .footer-bottom {
+        flex-direction: column;
+        gap: 1rem;
+        text-align: center;
+      }
+    }
+
+    /* Animations styling */
+    @keyframes pulse-red {
+      0% {
+        box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.4);
+      }
+      70% {
+        box-shadow: 0 0 0 10px rgba(244, 63, 94, 0);
+      }
+      100% {
+        box-shadow: 0 0 0 0 rgba(244, 63, 94, 0);
+      }
+    }
+
+    /* Global Body Transitions on State Switching */
+    body.state-seizure {
+      background: linear-gradient(135deg, var(--bg-dark) 0%, #11070e 100%);
+    }
+
+    /* Quick smooth animations for changes */
+    .fade-text {
+      transition: opacity 0.2s ease-in-out;
+    }
+  </style>
+</head>
+<body class="state-normal">
+
+  <!-- Header -->
+  <header>
+    <div class="container nav-container">
+      <div class="logo">
+        <i class="fa-solid fa-wave-square"></i>
+        <span>Epilepsy Detection Visualizer</span>
+      </div>
+      <div id="statusBadge" class="status-badge">
+        <span class="indicator-dot"></span>
+        <span id="statusBadgeText">System Normal</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <section class="hero-section">
+    <div class="hero-bg-glow"></div>
+    <div class="container">
+      <h1>Epilepsy Detection Visualizer</h1>
+      <p>Explore how AI can help detect seizures from EEG and ECG signals</p>
+      
+      <!-- Segmented View Mode Switcher -->
+      <div class="mode-switcher-container">
+        <div class="mode-switcher">
+          <button id="modeInteractive" class="mode-btn active">
+            <i class="fa-solid fa-sliders"></i> Interactive Demo
+          </button>
+          <button id="modeComparison" class="mode-btn">
+            <i class="fa-solid fa-columns"></i> Split-Screen Comparison
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <main class="container">
+    
+    <!-- ========================================== -->
+    <!-- INTERACTIVE DEMO CONTAINER                 -->
+    <!-- ========================================== -->
+    <div id="interactiveContainer">
+      <!-- Interactive Controls -->
+      <div class="controls-wrapper">
+        <button id="btnNormal" class="btn-toggle active" data-state="normal">
+          <i class="fa-solid fa-heart-pulse"></i>
+          Normal Rhythm
+        </button>
+        <button id="btnSeizure" class="btn-toggle" data-state="seizure">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+          Seizure Pattern
+        </button>
+      </div>
+
+      <!-- Metrics Dashboard -->
+      <section class="dashboard-metrics">
+        <!-- Card 1: EEG Stats -->
+        <div class="metric-card">
+          <div class="metric-header">
+            <span>EEG Activity</span>
+            <i class="fa-solid fa-brain"></i>
+          </div>
+          <div>
+            <div id="metricEEGValue" class="metric-value fade-text">8 - 12 Hz</div>
+            <div id="metricEEGDesc" class="metric-desc fade-text">Alpha & Beta Bands (Normal)</div>
+          </div>
+        </div>
+        
+        <!-- Card 2: ECG Heart Rate -->
+        <div class="metric-card ecg-metric">
+          <div class="metric-header">
+            <span>ECG Heart Rate</span>
+            <i class="fa-solid fa-heart-pulse"></i>
+          </div>
+          <div>
+            <div id="metricECGValue" class="metric-value fade-text">72 BPM</div>
+            <div id="metricECGDesc" class="metric-desc fade-text">Sinus Rhythm (Resting)</div>
+          </div>
+        </div>
+
+        <!-- Card 3: AI Confidence -->
+        <div class="metric-card ai-metric">
+          <div class="metric-header">
+            <span>AI Alert Confidence</span>
+            <i class="fa-solid fa-microchip"></i>
+          </div>
+          <div>
+            <div id="metricAIValue" class="metric-value fade-text">0.12%</div>
+            <div id="metricAIDesc" class="metric-desc fade-text">Seizure Probability</div>
+          </div>
+        </div>
+
+        <!-- Card 4: System Action -->
+        <div class="metric-card status-metric">
+          <div class="metric-header">
+            <span>System Status</span>
+            <i class="fa-solid fa-shield-halved"></i>
+          </div>
+          <div>
+            <div id="metricStatusValue" class="metric-value fade-text">Safe</div>
+            <div id="metricStatusDesc" class="metric-desc fade-text">Monitoring Active</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Signal Panels Section -->
+      <section class="visualizer-grid">
+        <!-- EEG Signal -->
+        <div class="visualizer-card">
+          <div class="visualizer-card-header">
+            <div class="visualizer-title">
+              <i class="fa-solid fa-brain"></i>
+              <span>EEG Waveform (Brain)</span>
+            </div>
+            <span class="sensor-tag">Channel FP1-F3</span>
+          </div>
+          <div class="canvas-container">
+            <canvas id="eegCanvas"></canvas>
+            <div class="canvas-overlay">
+              <div class="overlay-top">
+                <span>EEG (Differential)</span>
+                <span>100 µV / div</span>
+              </div>
+              <div class="overlay-bottom">
+                <span>0.0s</span>
+                <span>5.0s (Scrolling)</span>
+              </div>
+            </div>
+          </div>
+          <div id="eegCaption" class="signal-caption fade-text">
+            <strong>Normal Alpha Rhythms:</strong> Brain activity shows desynchronized, low-voltage, mixed frequency waves. This indicates healthy cognitive function and standard background cortical electrical activity.
+          </div>
+        </div>
+
+        <!-- ECG Signal -->
+        <div class="visualizer-card ecg-card">
+          <div class="visualizer-card-header">
+            <div class="visualizer-title">
+              <i class="fa-solid fa-heart-pulse"></i>
+              <span>ECG Waveform (Heart)</span>
+            </div>
+            <span class="sensor-tag">Lead II</span>
+          </div>
+          <div class="canvas-container">
+            <canvas id="ecgCanvas"></canvas>
+            <div class="canvas-overlay">
+              <div class="overlay-top">
+                <span>ECG (Cardiac)</span>
+                <span>1.0 mV / div</span>
+              </div>
+              <div class="overlay-bottom">
+                <span>0.0s</span>
+                <span>5.0s (Scrolling)</span>
+              </div>
+            </div>
+          </div>
+          <div id="ecgCaption" class="signal-caption fade-text">
+            <strong>Normal Sinus Rhythm:</strong> The heart beats at a steady, rhythmic rate (~70 BPM). Clear, distinct P, QRS, and T waveforms indicate coordinated chamber contractions.
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- SPLIT-SCREEN COMPARISON CONTAINER          -->
+    <!-- ========================================== -->
+    <div id="comparisonContainer" style="display: none;">
+      <section class="comparison-grid">
+        
+        <!-- Left Column: Normal (Baseline) -->
+        <div class="comparison-col normal-col">
+          <div class="column-header">
+            <i class="fa-regular fa-circle-check"></i>
+            <span>Normal Activity (Baseline)</span>
+          </div>
+          
+          <div class="comparison-param-badge">
+            <span class="param-tag"><i class="fa-solid fa-gauge-simple-high"></i> EEG: 8-12 Hz</span>
+            <span class="param-tag"><i class="fa-solid fa-heart"></i> Heart: 72 BPM</span>
+            <span class="param-tag"><i class="fa-solid fa-shield"></i> Classification: Healthy</span>
+          </div>
+
+          <!-- Normal EEG Card -->
+          <div class="visualizer-card">
+            <div class="visualizer-card-header">
+              <div class="visualizer-title">
+                <i class="fa-solid fa-brain" style="color: var(--color-eeg-normal);"></i>
+                <span>Normal EEG (Brain Waves)</span>
+              </div>
+              <span class="sensor-tag">Desynchronized</span>
+            </div>
+            <div class="canvas-container">
+              <canvas id="normalEegCanvas"></canvas>
+              <div class="canvas-overlay">
+                <div class="overlay-top">
+                  <span>EEG Baseline</span>
+                  <span>100 µV / div</span>
+                </div>
+                <div class="overlay-bottom">
+                  <span>0.0s</span>
+                  <span>5.0s (Scrolling)</span>
+                </div>
+              </div>
+            </div>
+            <div class="signal-caption" style="border-left-color: var(--color-eeg-normal);">
+              <strong>Normal Alpha & Beta:</strong> Signal amplitude remains low (10–50 µV) as individual brain sectors discharge independently. Typical of calm, awake subjects.
+            </div>
+          </div>
+
+          <!-- Normal ECG Card -->
+          <div class="visualizer-card ecg-card">
+            <div class="visualizer-card-header">
+              <div class="visualizer-title">
+                <i class="fa-solid fa-heart-pulse" style="color: var(--color-ecg-normal);"></i>
+                <span>Normal ECG (Heart Rhythm)</span>
+              </div>
+              <span class="sensor-tag">Sinus Rhythm</span>
+            </div>
+            <div class="canvas-container">
+              <canvas id="normalEcgCanvas"></canvas>
+              <div class="canvas-overlay">
+                <div class="overlay-top">
+                  <span>ECG Sinus</span>
+                  <span>1.0 mV / div</span>
+                </div>
+                <div class="overlay-bottom">
+                  <span>0.0s</span>
+                  <span>5.0s (Scrolling)</span>
+                </div>
+              </div>
+            </div>
+            <div class="signal-caption" style="border-left-color: var(--color-ecg-normal);">
+              <strong>Sinus Rhythms:</strong> Shows clean P-waves (atrial depolarization), sharp R-spikes (ventricular contraction), and rounded T-waves (repolarization).
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Seizure (Ictal) -->
+        <div class="comparison-col seizure-col">
+          <div class="column-header">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            <span>Seizure Activity (Ictal)</span>
+          </div>
+
+          <div class="comparison-param-badge">
+            <span class="param-tag"><i class="fa-solid fa-bolt"></i> EEG: 3 Hz Spike-Wave</span>
+            <span class="param-tag"><i class="fa-solid fa-heart-circle-bolt"></i> Heart: 135 BPM</span>
+            <span class="param-tag"><i class="fa-solid fa-triangle-exclamation"></i> Alert: Seizure Detected</span>
+          </div>
+
+          <!-- Seizure EEG Card -->
+          <div class="visualizer-card">
+            <div class="visualizer-card-header">
+              <div class="visualizer-title">
+                <i class="fa-solid fa-brain" style="color: var(--color-seizure);"></i>
+                <span>Seizure EEG (Spike-Wave)</span>
+              </div>
+              <span class="sensor-tag">Synchronized Discharge</span>
+            </div>
+            <div class="canvas-container">
+              <canvas id="seizureEegCanvas"></canvas>
+              <div class="canvas-overlay">
+                <div class="overlay-top">
+                  <span>EEG Epileptic</span>
+                  <span>100 µV / div</span>
+                </div>
+                <div class="overlay-bottom">
+                  <span>0.0s</span>
+                  <span>5.0s (Scrolling)</span>
+                </div>
+              </div>
+            </div>
+            <div class="signal-caption" style="border-left-color: var(--color-seizure);">
+              <strong>3-Hz Spike-and-Wave:</strong> Massive, hypersynchronous electrical discharges sweep across the cortex. Voltage skyrockets (>150 µV), manifesting as a sharp spike followed by a slow delta wave.
+            </div>
+          </div>
+
+          <!-- Seizure ECG Card -->
+          <div class="visualizer-card ecg-card">
+            <div class="visualizer-card-header">
+              <div class="visualizer-title">
+                <i class="fa-solid fa-heart-pulse" style="color: var(--color-seizure);"></i>
+                <span>Seizure ECG (Tachycardia + EMG)</span>
+              </div>
+              <span class="sensor-tag">Autonomic Hyperactivity</span>
+            </div>
+            <div class="canvas-container">
+              <canvas id="seizureEcgCanvas"></canvas>
+              <div class="canvas-overlay">
+                <div class="overlay-top">
+                  <span>ECG Muscle Artifact</span>
+                  <span>1.0 mV / div</span>
+                </div>
+                <div class="overlay-bottom">
+                  <span>0.0s</span>
+                  <span>5.0s (Scrolling)</span>
+                </div>
+              </div>
+            </div>
+            <div class="signal-caption" style="border-left-color: var(--color-seizure);">
+              <strong>Tachycardia & Muscle Noise:</strong> Heart rate accelerates significantly (~135 BPM) due to ictal sympathetic autonomic shifts. The signal is heavily masked by high-frequency EMG noise from convulsing muscles.
+            </div>
+          </div>
+        </div>
+
+      </section>
+    </div>
+
+    <!-- Interactive AI pipeline diagram -->
+    <section class="pipeline-section">
+      <h2 class="section-title">The Multi-Modal AI Detection Pipeline</h2>
+      <p class="section-subtitle">Follow the path of physiological signals from sensors to real-time classification alerts</p>
+      
+      <div class="pipeline-container">
+        <div class="pipeline-flow">
+          
+          <!-- Step 1 -->
+          <div class="pipeline-step">
+            <div class="step-icon-wrapper">
+              <i class="fa-solid fa-rss"></i>
+            </div>
+            <h3>1. Signal Acquisition</h3>
+            <p>EEG scalp electrodes & ECG chest patch continuously stream real-time physiological data.</p>
+          </div>
+          
+          <div class="pipeline-connector"></div>
+          
+          <!-- Step 2 -->
+          <div class="pipeline-step">
+            <div class="step-icon-wrapper">
+              <i class="fa-solid fa-filter"></i>
+            </div>
+            <h3>2. Preprocessing</h3>
+            <p>Removes environmental noise, muscle movement tremors (EMG filters), and baseline sensor drift.</p>
+          </div>
+          
+          <div class="pipeline-connector"></div>
+          
+          <!-- Step 3 -->
+          <div class="pipeline-step">
+            <div class="step-icon-wrapper">
+              <i class="fa-solid fa-network-wired"></i>
+            </div>
+            <h3>3. AI Model (CNN+LSTM)</h3>
+            <p>Deep neural networks extract spatial features (spikes) and temporal dependencies over time-series windows.</p>
+          </div>
+          
+          <div class="pipeline-connector"></div>
+          
+          <!-- Step 4 -->
+          <div class="pipeline-step">
+            <div class="step-icon-wrapper">
+              <i class="fa-solid fa-bell"></i>
+            </div>
+            <h3>4. Detection Result</h3>
+            <p>If abnormal activity thresholds are crossed, the classifier triggers an instant nurse or caregiver alert.</p>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- Deep Dive Educational Section -->
+    <section class="education-section">
+      <h2 class="section-title">Deep Dive: EEG, ECG & AI</h2>
+      <p class="section-subtitle">Understanding the biological signals and computational models used to detect seizures</p>
+      
+      <div class="education-grid">
+        
+        <!-- Grid Item 1: EEG -->
+        <div class="edu-card eeg-edu">
+          <div class="edu-card-icon"><i class="fa-solid fa-brain"></i></div>
+          <h3>What is EEG?</h3>
+          <p>Electroencephalography (EEG) measures the electrical tension fluctuations resulting from ionic current within the brain's neurons. In clinical settings, multiple electrodes placed on the scalp detect these faint microvolt signals, providing a direct window into cortical brain activity.</p>
+        </div>
+
+        <!-- Grid Item 2: ECG -->
+        <div class="edu-card ecg-edu">
+          <div class="edu-card-icon"><i class="fa-solid fa-heart-pulse"></i></div>
+          <h3>What is ECG?</h3>
+          <p>Electrocardiography (ECG or EKG) records the electrical activity of the heart over time using electrodes placed on the skin. It measures the depolarizing electrical impulses that trigger coordinated heart contractions, allowing clinicians to analyze heart rhythms and autonomic functions.</p>
+        </div>
+
+        <!-- Grid Item 3: Seizure Detection -->
+        <div class="edu-card det-edu">
+          <div class="edu-card-icon"><i class="fa-solid fa-kit-medical"></i></div>
+          <h3>What is Seizure Detection?</h3>
+          <p>Seizures represent periods of abnormal, excessive, and synchronous electrical activity in the brain. Real-time detection systems identify these episodes rapidly to initiate safety protocols, log the seizure frequency for therapy optimization, and reduce risks like SUDEP (Sudden Unexpected Death in Epilepsy).</p>
+        </div>
+
+        <!-- Grid Item 4: AI Model role -->
+        <div class="edu-card ai-edu">
+          <div class="edu-card-icon"><i class="fa-solid fa-microchip"></i></div>
+          <h3>What does AI do?</h3>
+          <p>AI models (typically Deep Learning networks like CNNs and Recurrent LSTMs) excel at identifying patterns in high-dimensional time-series data. By analyzing multiple streams of data (EEG & ECG), AI filters out unrelated noise and detects subtle cross-channel anomalies far quicker than manual inspection.</p>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer with Medical Disclaimer -->
+  <footer>
+    <div class="container">
+      
+      <!-- Warning Banner -->
+      <div class="disclaimer-box">
+        <i class="fa-solid fa-circle-radiation"></i>
+        <div class="disclaimer-text">
+          <h4>Educational Disclaimer Notice</h4>
+          <p>This software is a simulation prototype created solely for educational and visual demonstration purposes. It does not constitute medical advice, is not a clinical diagnostic instrument, and should not be used as a substitute for professional healthcare diagnostics, monitoring, or medical treatment.</p>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <div>
+          &copy; 2026 Epilepsy Detection Visualizer educational prototype.
+        </div>
+        <div>
+          Made for Pair Programming Demo &amp; Class Sharing
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Simulation Logic (JS) -->
+  <script>
+    // State Variables
+    let currentState = 'normal'; // 'normal' or 'seizure' for Interactive mode
+    let currentViewMode = 'interactive'; // 'interactive' or 'comparison'
+    let stateMix = 0.0; // Interpolates between 0 (normal) and 1 (seizure) for interactive canvases
+    
+    // UI Navigation elements
+    const modeInteractive = document.getElementById('modeInteractive');
+    const modeComparison = document.getElementById('modeComparison');
+    const interactiveContainer = document.getElementById('interactiveContainer');
+    const comparisonContainer = document.getElementById('comparisonContainer');
+
+    const btnNormal = document.getElementById('btnNormal');
+    const btnSeizure = document.getElementById('btnSeizure');
+    const statusBadge = document.getElementById('statusBadge');
+    const statusBadgeText = document.getElementById('statusBadgeText');
+    
+    // Metrics text blocks
+    const metricEEGValue = document.getElementById('metricEEGValue');
+    const metricEEGDesc = document.getElementById('metricEEGDesc');
+    const metricECGValue = document.getElementById('metricECGValue');
+    const metricECGDesc = document.getElementById('metricECGDesc');
+    const metricAIValue = document.getElementById('metricAIValue');
+    const metricAIDesc = document.getElementById('metricAIDesc');
+    const metricStatusValue = document.getElementById('metricStatusValue');
+    const metricStatusDesc = document.getElementById('metricStatusDesc');
+    
+    const eegCaption = document.getElementById('eegCaption');
+    const ecgCaption = document.getElementById('ecgCaption');
+
+    // Setup Interactive Canvas Elements
+    const eegCanvas = document.getElementById('eegCanvas');
+    const eegCtx = eegCanvas.getContext('2d');
+    const ecgCanvas = document.getElementById('ecgCanvas');
+    const ecgCtx = ecgCanvas.getContext('2d');
+
+    // Setup Comparison Canvas Elements
+    const normalEegCanvas = document.getElementById('normalEegCanvas');
+    const normalEegCtx = normalEegCanvas.getContext('2d');
+    const normalEcgCanvas = document.getElementById('normalEcgCanvas');
+    const normalEcgCtx = normalEcgCanvas.getContext('2d');
+    const seizureEegCanvas = document.getElementById('seizureEegCanvas');
+    const seizureEegCtx = seizureEegCanvas.getContext('2d');
+    const seizureEcgCanvas = document.getElementById('seizureEcgCanvas');
+    const seizureEcgCtx = seizureEcgCanvas.getContext('2d');
+
+    // Resize Canvases to fit container bounding boxes
+    function resizeCanvases() {
+      // 1. Resize Interactive Canvases
+      if (currentViewMode === 'interactive') {
+        const eegBox = eegCanvas.parentElement.getBoundingClientRect();
+        const ecgBox = ecgCanvas.parentElement.getBoundingClientRect();
+        eegCanvas.width = eegBox.width;
+        eegCanvas.height = 220;
+        ecgCanvas.width = ecgBox.width;
+        ecgCanvas.height = 220;
+      }
+      
+      // 2. Resize Comparison Canvases
+      if (currentViewMode === 'comparison') {
+        const nEegBox = normalEegCanvas.parentElement.getBoundingClientRect();
+        const nEcgBox = normalEcgCanvas.parentElement.getBoundingClientRect();
+        const sEegBox = seizureEegCanvas.parentElement.getBoundingClientRect();
+        const sEcgBox = seizureEcgCanvas.parentElement.getBoundingClientRect();
+        
+        normalEegCanvas.width = nEegBox.width;
+        normalEegCanvas.height = 220;
+        normalEcgCanvas.width = nEcgBox.width;
+        normalEcgCanvas.height = 220;
+        seizureEegCanvas.width = sEegBox.width;
+        seizureEegCanvas.height = 220;
+        seizureEcgCanvas.width = sEcgBox.width;
+        seizureEcgCanvas.height = 220;
+      }
+    }
+    
+    window.addEventListener('resize', resizeCanvases);
+    resizeCanvases(); // Initial call
+
+    // Wave Buffers (stores past data points to render smooth scrolling)
+    const bufferSize = 600;
+    
+    // Interactive Buffers
+    const eegBuffer = new Array(bufferSize).fill(0);
+    const ecgBuffer = new Array(bufferSize).fill(0);
+    
+    // Comparison Buffers
+    const normalEegBuffer = new Array(bufferSize).fill(0);
+    const normalEcgBuffer = new Array(bufferSize).fill(0);
+    const seizureEegBuffer = new Array(bufferSize).fill(0);
+    const seizureEcgBuffer = new Array(bufferSize).fill(0);
+    
+    // Wave Generation trackers
+    let time = 0;
+    let ecgPhase = 0;        // phase tracker for interactive heart cycle
+    let normalEcgPhase = 0;  // phase tracker for baseline heart cycle
+    let seizureEcgPhase = 0; // phase tracker for ictal heart cycle
+    
+    // State Data Map (to update static content on toggle)
+    const stateContent = {
+      normal: {
+        eegVal: '8 - 12 Hz',
+        eegDesc: 'Alpha & Beta Bands (Normal)',
+        ecgVal: '72 BPM',
+        ecgDesc: 'Sinus Rhythm (Resting)',
+        aiVal: '0.12%',
+        aiDesc: 'Seizure Probability',
+        statusVal: 'Safe',
+        statusDesc: 'Monitoring Active',
+        badgeText: 'System Normal',
+        eegCap: '<strong>Normal Alpha Rhythms:</strong> Brain activity shows desynchronized, low-voltage, mixed frequency waves. This indicates healthy cognitive function and standard background cortical electrical activity.',
+        ecgCap: '<strong>Normal Sinus Rhythm:</strong> The heart beats at a steady, rhythmic rate (~70 BPM). Clear, distinct P, QRS, and T waveforms indicate coordinated chamber contractions.'
+      },
+      seizure: {
+        eegVal: '3.1 Hz',
+        eegDesc: 'Spike-Wave Discharges (Ictal)',
+        ecgVal: '135 BPM',
+        ecgDesc: 'Ictal Tachycardia (Elevated)',
+        aiVal: '99.42%',
+        aiDesc: 'CRITICAL ALERT TRIGGERED',
+        statusVal: 'ALERT',
+        statusDesc: 'Caregiver Notified',
+        badgeText: 'Seizure Detected',
+        eegCap: '<strong>Ictal Spike-Wave Pattern:</strong> High-voltage, synchronous 3-Hz spike-and-wave discharges. Millions of cortical neurons are firing simultaneously, dominating all brain rhythm channels.',
+        ecgCap: '<strong>Ictal Tachycardia & EMG Noise:</strong> Heart rate increases rapidly to over 130 BPM. Crucially, the signal is heavily contaminated by high-frequency electromyographic (EMG) artifacts caused by physical muscle spasms/tremors during convulsions.'
+      }
+    };
+
+    // State Switch handler (Interactive Mode)
+    function setAppState(state, force = false) {
+      if (currentState === state && !force) return;
+      
+      currentState = state;
+      
+      // Update body background gradients & buttons
+      if (state === 'normal') {
+        btnNormal.classList.add('active');
+        btnSeizure.classList.remove('active');
+        statusBadge.classList.remove('seizure-active');
+        document.body.classList.remove('state-seizure');
+        document.body.classList.add('state-normal');
+      } else {
+        btnSeizure.classList.add('active');
+        btnNormal.classList.remove('active');
+        statusBadge.classList.add('seizure-active');
+        document.body.classList.remove('state-normal');
+        document.body.classList.add('state-seizure');
+      }
+
+      // If we are in comparison mode, keep header badges in comparison state
+      if (currentViewMode === 'comparison') return;
+
+      // Update Text Elements with slight opacity transition effect
+      const textElements = [
+        { el: statusBadgeText, val: stateContent[state].badgeText },
+        { el: metricEEGValue, val: stateContent[state].eegVal },
+        { el: metricEEGDesc, val: stateContent[state].eegDesc },
+        { el: metricECGValue, val: stateContent[state].ecgVal },
+        { el: metricECGDesc, val: stateContent[state].ecgDesc },
+        { el: metricAIValue, val: stateContent[state].aiVal },
+        { el: metricAIDesc, val: stateContent[state].aiDesc },
+        { el: metricStatusValue, val: stateContent[state].statusVal },
+        { el: metricStatusDesc, val: stateContent[state].statusDesc },
+        { el: eegCaption, val: stateContent[state].eegCap, isHTML: true },
+        { el: ecgCaption, val: stateContent[state].ecgCap, isHTML: true }
+      ];
+
+      textElements.forEach(item => {
+        item.el.style.opacity = 0;
+        setTimeout(() => {
+          if (item.isHTML) {
+            item.el.innerHTML = item.val;
+          } else {
+            item.el.textContent = item.val;
+          }
+          item.el.style.opacity = 1;
+        }, 150);
+      });
+    }
+
+    // View Switcher Handler
+    function setViewMode(mode) {
+      if (currentViewMode === mode) return;
+      currentViewMode = mode;
+      
+      if (mode === 'interactive') {
+        modeInteractive.classList.add('active');
+        modeComparison.classList.remove('active');
+        interactiveContainer.style.display = 'block';
+        comparisonContainer.style.display = 'none';
+        
+        // Reset body classes and nav badge based on Interactive state
+        statusBadge.style.background = '';
+        statusBadge.style.border = '';
+        statusBadge.style.color = '';
+        setAppState(currentState, true);
+      } else {
+        modeComparison.classList.add('active');
+        modeInteractive.classList.remove('active');
+        interactiveContainer.style.display = 'none';
+        comparisonContainer.style.display = 'block';
+        
+        // Override nav badge for comparison display
+        statusBadge.className = 'status-badge';
+        statusBadge.style.background = 'rgba(168, 85, 247, 0.12)';
+        statusBadge.style.border = '1px solid rgba(168, 85, 247, 0.3)';
+        statusBadge.style.color = 'var(--color-purple)';
+        statusBadgeText.textContent = 'Comparison Mode';
+        
+        document.body.classList.remove('state-seizure');
+        document.body.classList.add('state-normal'); // Keep neutral normal bg
+      }
+
+      // Immediately calculate parent boxes since containers are now toggled
+      setTimeout(resizeCanvases, 20);
+    }
+
+    btnNormal.addEventListener('click', () => setAppState('normal'));
+    btnSeizure.addEventListener('click', () => setAppState('seizure'));
+    modeInteractive.addEventListener('click', () => setViewMode('interactive'));
+    modeComparison.addEventListener('click', () => setViewMode('comparison'));
+
+    // Draw grid background on canvas
+    function drawGrid(ctx, width, height) {
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+      ctx.lineWidth = 1;
+      
+      // Vertical grid lines
+      for (let x = 0; x < width; x += 30) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+        ctx.stroke();
+      }
+      
+      // Horizontal grid lines
+      for (let y = 0; y < height; y += 30) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+        ctx.stroke();
+      }
+      
+      // Center baseline line
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+      ctx.beginPath();
+      ctx.moveTo(0, height / 2);
+      ctx.lineTo(width, height / 2);
+      ctx.stroke();
+    }
+
+    // Animation loop (60 FPS)
+    function loop() {
+      // 1. Interpolate stateMix towards target state (0 = normal, 1 = seizure)
+      const targetMix = (currentState === 'seizure') ? 1.0 : 0.0;
+      stateMix += (targetMix - stateMix) * 0.06;
+      
+      time += 0.2;
+      
+      // ==========================================
+      // MATH: Generate EEG wave points
+      // ==========================================
+      // Pure Normal EEG Point
+      const normEegVal = 
+        Math.sin(time * 0.3) * 12 + 
+        Math.sin(time * 0.75) * 8 + 
+        Math.sin(time * 1.6) * 5 + 
+        (Math.random() - 0.5) * 10;
+        
+      // Pure Seizure EEG Point (3 Hz Spike & Wave)
+      const eegPhaseVal = (time * 0.45) % (2 * Math.PI);
+      let seizEegVal = 0;
+      if (eegPhaseVal < 0.6) {
+        // Sharp upward spike
+        const tVal = eegPhaseVal / 0.6;
+        if (tVal < 0.5) {
+          seizEegVal = -65 * (tVal * 2);
+        } else {
+          seizEegVal = -65 + 85 * ((tVal - 0.5) * 2);
+        }
+      } else {
+        // Slow wave deflection
+        const tVal = (eegPhaseVal - 0.6) / (2 * Math.PI - 0.6);
+        seizEegVal = 20 - 55 * Math.sin(tVal * Math.PI);
+      }
+      seizEegVal += (Math.random() - 0.5) * 18;
+      
+      // Interactive mixed EEG Point
+      const nextEEGPoint = (1 - stateMix) * normEegVal + stateMix * seizEegVal;
+      eegBuffer.push(nextEEGPoint);
+      if (eegBuffer.length > bufferSize) eegBuffer.shift();
+
+      // Comparison Buffers EEG
+      normalEegBuffer.push(normEegVal);
+      if (normalEegBuffer.length > bufferSize) normalEegBuffer.shift();
+      seizureEegBuffer.push(seizEegVal);
+      if (seizureEegBuffer.length > bufferSize) seizureEegBuffer.shift();
+
+      // ==========================================
+      // MATH: Generate ECG wave points
+      // ==========================================
+      // A. Normal ECG
+      normalEcgPhase += 1.0;
+      if (normalEcgPhase >= 52) normalEcgPhase = 0;
+      const pNorm = normalEcgPhase / 52;
+      let normEcgRaw = 0;
+      if (pNorm >= 0.1 && pNorm < 0.2) {
+        normEcgRaw = 5 * Math.sin((pNorm - 0.1) / 0.1 * Math.PI); // P Wave
+      } else if (pNorm >= 0.23 && pNorm < 0.25) {
+        normEcgRaw = -5 * Math.sin((pNorm - 0.23) / 0.02 * Math.PI); // Q Wave
+      } else if (pNorm >= 0.25 && pNorm < 0.28) {
+        normEcgRaw = 65 * Math.sin((pNorm - 0.25) / 0.03 * Math.PI); // R Wave
+      } else if (pNorm >= 0.28 && pNorm < 0.31) {
+        normEcgRaw = -15 * Math.sin((pNorm - 0.28) / 0.03 * Math.PI); // S Wave
+      } else if (pNorm >= 0.38 && pNorm < 0.52) {
+        normEcgRaw = 12 * Math.sin((pNorm - 0.38) / 0.14 * Math.PI); // T Wave
+      }
+      const finalNormEcgPoint = normEcgRaw + (Math.random() - 0.5) * 1.5;
+      normalEcgBuffer.push(finalNormEcgPoint);
+      if (normalEcgBuffer.length > bufferSize) normalEcgBuffer.shift();
+
+      // B. Seizure ECG
+      seizureEcgPhase += 1.0;
+      if (seizureEcgPhase >= 26.5) seizureEcgPhase = 0;
+      const pSeiz = seizureEcgPhase / 26.5;
+      let seizEcgRaw = 0;
+      if (pSeiz >= 0.1 && pSeiz < 0.2) {
+        seizEcgRaw = 5 * Math.sin((pSeiz - 0.1) / 0.1 * Math.PI);
+      } else if (pSeiz >= 0.23 && pSeiz < 0.25) {
+        seizEcgRaw = -5 * Math.sin((pSeiz - 0.23) / 0.02 * Math.PI);
+      } else if (pSeiz >= 0.25 && pSeiz < 0.28) {
+        seizEcgRaw = 65 * Math.sin((pSeiz - 0.25) / 0.03 * Math.PI);
+      } else if (pSeiz >= 0.28 && pSeiz < 0.31) {
+        seizEcgRaw = -15 * Math.sin((pSeiz - 0.28) / 0.03 * Math.PI);
+      } else if (pSeiz >= 0.38 && pSeiz < 0.52) {
+        seizEcgRaw = 12 * Math.sin((pSeiz - 0.38) / 0.14 * Math.PI);
+      }
+      // Seizure ECG has severe convulsion tremor noise (EMG)
+      const finalSeizEcgPoint = seizEcgRaw + (Math.random() - 0.5) * 9.0;
+      seizureEcgBuffer.push(finalSeizEcgPoint);
+      if (seizureEcgBuffer.length > bufferSize) seizureEcgBuffer.shift();
+
+      // C. Interactive ECG (interpolated between normal and seizure parameters)
+      const currentPeriod = (1 - stateMix) * 52 + stateMix * 26.5;
+      ecgPhase += 1.0;
+      if (ecgPhase >= currentPeriod) ecgPhase = 0;
+      const pInter = ecgPhase / currentPeriod;
+      let interEcgRaw = 0;
+      if (pInter >= 0.1 && pInter < 0.2) {
+        interEcgRaw = 5 * Math.sin((pInter - 0.1) / 0.1 * Math.PI);
+      } else if (pInter >= 0.23 && pInter < 0.25) {
+        interEcgRaw = -5 * Math.sin((pInter - 0.23) / 0.02 * Math.PI);
+      } else if (pInter >= 0.25 && pInter < 0.28) {
+        interEcgRaw = 65 * Math.sin((pInter - 0.25) / 0.03 * Math.PI);
+      } else if (pInter >= 0.28 && pInter < 0.31) {
+        interEcgRaw = -15 * Math.sin((pInter - 0.28) / 0.03 * Math.PI);
+      } else if (pInter >= 0.38 && pInter < 0.52) {
+        interEcgRaw = 12 * Math.sin((pInter - 0.38) / 0.14 * Math.PI);
+      }
+      const ecgNoiseLevel = (1 - stateMix) * 1.5 + stateMix * 9.0;
+      const nextECGPoint = interEcgRaw + (Math.random() - 0.5) * ecgNoiseLevel;
+      ecgBuffer.push(nextECGPoint);
+      if (ecgBuffer.length > bufferSize) ecgBuffer.shift();
+
+
+      // ==========================================
+      // DRAW: Interactive Mode Canvases
+      // ==========================================
+      if (currentViewMode === 'interactive') {
+        // Draw Interactive EEG
+        eegCtx.clearRect(0, 0, eegCanvas.width, eegCanvas.height);
+        drawGrid(eegCtx, eegCanvas.width, eegCanvas.height);
+        
+        const eegColor = getInterpolatedColor('#38bdf8', '#f43f5e', stateMix);
+        eegCtx.strokeStyle = eegColor;
+        eegCtx.lineWidth = 2.0;
+        eegCtx.shadowBlur = (currentState === 'seizure') ? 8 : 2;
+        eegCtx.shadowColor = eegColor;
+        
+        eegCtx.beginPath();
+        let xStep = eegCanvas.width / (bufferSize - 1);
+        for (let i = 0; i < eegBuffer.length; i++) {
+          let x = i * xStep;
+          let y = (eegCanvas.height / 2) + eegBuffer[i];
+          if (i === 0) eegCtx.moveTo(x, y);
+          else eegCtx.lineTo(x, y);
+        }
+        eegCtx.stroke();
+        
+        // Draw Interactive ECG
+        ecgCtx.clearRect(0, 0, ecgCanvas.width, ecgCanvas.height);
+        drawGrid(ecgCtx, ecgCanvas.width, ecgCanvas.height);
+        
+        const ecgColor = getInterpolatedColor('#10b981', '#f43f5e', stateMix);
+        ecgCtx.strokeStyle = ecgColor;
+        ecgCtx.lineWidth = 2.0;
+        ecgCtx.shadowBlur = (currentState === 'seizure') ? 8 : 2;
+        ecgCtx.shadowColor = ecgColor;
+        
+        ecgCtx.beginPath();
+        xStep = ecgCanvas.width / (bufferSize - 1);
+        for (let i = 0; i < ecgBuffer.length; i++) {
+          let x = i * xStep;
+          let y = (ecgCanvas.height / 2) - ecgBuffer[i];
+          if (i === 0) ecgCtx.moveTo(x, y);
+          else ecgCtx.lineTo(x, y);
+        }
+        ecgCtx.stroke();
+        
+        eegCtx.shadowBlur = 0;
+        ecgCtx.shadowBlur = 0;
+      }
+
+      // ==========================================
+      // DRAW: Split-Screen Comparison Canvases
+      // ==========================================
+      if (currentViewMode === 'comparison') {
+        
+        // 1. Normal EEG
+        normalEegCtx.clearRect(0, 0, normalEegCanvas.width, normalEegCanvas.height);
+        drawGrid(normalEegCtx, normalEegCanvas.width, normalEegCanvas.height);
+        normalEegCtx.strokeStyle = '#38bdf8';
+        normalEegCtx.lineWidth = 2.0;
+        normalEegCtx.shadowBlur = 2;
+        normalEegCtx.shadowColor = '#38bdf8';
+        normalEegCtx.beginPath();
+        let xStep = normalEegCanvas.width / (bufferSize - 1);
+        for (let i = 0; i < normalEegBuffer.length; i++) {
+          let x = i * xStep;
+          let y = (normalEegCanvas.height / 2) + normalEegBuffer[i];
+          if (i === 0) normalEegCtx.moveTo(x, y);
+          else normalEegCtx.lineTo(x, y);
+        }
+        normalEegCtx.stroke();
+
+        // 2. Normal ECG
+        normalEcgCtx.clearRect(0, 0, normalEcgCanvas.width, normalEcgCanvas.height);
+        drawGrid(normalEcgCtx, normalEcgCanvas.width, normalEcgCanvas.height);
+        normalEcgCtx.strokeStyle = '#10b981';
+        normalEcgCtx.lineWidth = 2.0;
+        normalEcgCtx.shadowBlur = 2;
+        normalEcgCtx.shadowColor = '#10b981';
+        normalEcgCtx.beginPath();
+        xStep = normalEcgCanvas.width / (bufferSize - 1);
+        for (let i = 0; i < normalEcgBuffer.length; i++) {
+          let x = i * xStep;
+          let y = (normalEcgCanvas.height / 2) - normalEcgBuffer[i];
+          if (i === 0) normalEcgCtx.moveTo(x, y);
+          else normalEcgCtx.lineTo(x, y);
+        }
+        normalEcgCtx.stroke();
+
+        // 3. Seizure EEG
+        seizureEegCtx.clearRect(0, 0, seizureEegCanvas.width, seizureEegCanvas.height);
+        drawGrid(seizureEegCtx, seizureEegCanvas.width, seizureEegCanvas.height);
+        seizureEegCtx.strokeStyle = '#f43f5e';
+        seizureEegCtx.lineWidth = 2.0;
+        seizureEegCtx.shadowBlur = 8;
+        seizureEegCtx.shadowColor = '#f43f5e';
+        seizureEegCtx.beginPath();
+        xStep = seizureEegCanvas.width / (bufferSize - 1);
+        for (let i = 0; i < seizureEegBuffer.length; i++) {
+          let x = i * xStep;
+          let y = (seizureEegCanvas.height / 2) + seizureEegBuffer[i];
+          if (i === 0) seizureEegCtx.moveTo(x, y);
+          else seizureEegCtx.lineTo(x, y);
+        }
+        seizureEegCtx.stroke();
+
+        // 4. Seizure ECG
+        seizureEcgCtx.clearRect(0, 0, seizureEcgCanvas.width, seizureEcgCanvas.height);
+        drawGrid(seizureEcgCtx, seizureEcgCanvas.width, seizureEcgCanvas.height);
+        seizureEcgCtx.strokeStyle = '#f43f5e';
+        seizureEcgCtx.lineWidth = 2.0;
+        seizureEcgCtx.shadowBlur = 8;
+        seizureEcgCtx.shadowColor = '#f43f5e';
+        seizureEcgCtx.beginPath();
+        xStep = seizureEcgCanvas.width / (bufferSize - 1);
+        for (let i = 0; i < seizureEcgBuffer.length; i++) {
+          let x = i * xStep;
+          let y = (seizureEcgCanvas.height / 2) - seizureEcgBuffer[i];
+          if (i === 0) seizureEcgCtx.moveTo(x, y);
+          else seizureEcgCtx.lineTo(x, y);
+        }
+        seizureEcgCtx.stroke();
+
+        // Reset shadows
+        normalEegCtx.shadowBlur = 0;
+        normalEcgCtx.shadowBlur = 0;
+        seizureEegCtx.shadowBlur = 0;
+        seizureEcgCtx.shadowBlur = 0;
+      }
+
+      requestAnimationFrame(loop);
+    }
+
+    // Helper function to blend two hex colors together for smooth transition rendering
+    function getInterpolatedColor(color1, color2, factor) {
+      const c1 = parseHex(color1);
+      const c2 = parseHex(color2);
+      
+      const r = Math.round(c1.r + factor * (c2.r - c1.r));
+      const g = Math.round(c1.g + factor * (c2.g - c1.g));
+      const b = Math.round(c1.b + factor * (c2.b - c1.b));
+      
+      return `rgb(${r}, ${g}, ${b})`;
+    }
+
+    function parseHex(hex) {
+      hex = hex.replace('#', '');
+      return {
+        r: parseInt(hex.substring(0, 2), 16),
+        g: parseInt(hex.substring(2, 4), 16),
+        b: parseInt(hex.substring(4, 6), 16)
+      };
+    }
+
+    // Run animation
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
